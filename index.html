@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
+<title>Masarifi</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:16px 16px 100px;max-width:500px;margin:auto}
+.hero{background:linear-gradient(135deg,#6366f1,#06b6d4);border-radius:22px;padding:20px;color:#fff;margin-bottom:14px}
+.hero .big{font-size:34px;font-weight:700;margin:4px 0 12px}
+.hero .row{font-size:15px;opacity:.95}
+.card{background:#1e293b;border-radius:18px;padding:14px;margin-bottom:14px}
+.row{display:flex;justify-content:space-between;align-items:center}
+.in{color:#34d399}.out{color:#fb7185}
+.tabs{display:flex;gap:6px;margin-bottom:14px;background:#1e293b;padding:5px;border-radius:14px}
+.tabs button{flex:1;padding:9px;border:0;border-radius:10px;background:transparent;color:#94a3b8;font-size:15px}
+.tabs button.on{background:#6366f1;color:#fff}
+#chart svg{width:100%;height:150px;display:block}
+.xl{display:flex;justify-content:space-between;font-size:11px;color:#64748b;margin-top:4px}
+.legend{display:flex;gap:14px;font-size:12px;margin-bottom:6px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:5px;margin-inline-end:4px}
+.fab{position:fixed;bottom:22px;width:60px;height:60px;border-radius:30px;border:0;background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;font-size:32px;box-shadow:0 6px 18px #0008}
+#lang{position:fixed;bottom:30px;height:44px;padding:0 16px;border-radius:22px;border:0;background:#334155;color:#fff;font-size:16px}
+#form{display:none;position:fixed;inset:0;background:#000a;align-items:flex-end}
+#form .sheet{background:#1e293b;width:100%;padding:16px;border-radius:22px 22px 0 0}
+input,select{width:100%;padding:12px;margin:5px 0;font-size:16px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:10px}
+.item{padding:10px 0;border-bottom:1px solid #334155}
+.item small{color:#94a3b8}
+.cat{height:8px;border-radius:4px;background:linear-gradient(90deg,#f59e0b,#fb7185);margin:3px 0 10px}
+h4{margin:0 0 8px}
+.pri{width:100%;padding:13px;font-size:17px;background:linear-gradient(135deg,#6366f1,#06b6d4);color:#fff;border:0;border-radius:12px;margin-top:6px}
+.sec{width:100%;padding:13px;margin-top:6px;border:0;border-radius:12px;background:#334155;color:#fff;font-size:16px}
+</style>
+</head>
+<body>
+<div class="hero">
+<div style="opacity:.85" data-t="left"></div>
+<div class="big" id="sLeft"></div>
+<div class="row"><span><span data-t="in"></span>: <b id="sIn"></b></span><span><span data-t="out"></span>: <b id="sOut"></b></span></div>
+</div>
+<div class="tabs" id="tabs">
+<button data-p="day" data-t="day"></button><button data-p="week" data-t="week"></button><button data-p="month" data-t="month" class="on"></button><button data-p="year" data-t="year"></button>
+</div>
+<div class="card">
+<div class="legend"><span><i class="dot" style="background:#34d399"></i><span data-t="in"></span></span><span><i class="dot" style="background:#fb7185"></i><span data-t="out"></span></span></div>
+<div id="chart"></div>
+<div class="xl" id="xl"></div>
+</div>
+<div class="card"><h4 data-t="bycat"></h4><div id="cats"></div></div>
+<div class="card"><h4 data-t="ops"></h4><div id="list"></div></div>
+<button class="fab" id="fab" onclick="openForm()">+</button>
+<button id="lang" onclick="toggleLang()"></button>
+<div id="form"><div class="sheet">
+<select id="type"><option value="out" data-t="expense"></option><option value="in" data-t="income"></option></select>
+<input id="amt" type="number" inputmode="decimal" data-ph="amount">
+<select id="cat"></select>
+<input id="when" type="datetime-local">
+<input id="note" data-ph="note">
+<button class="pri" onclick="save()" data-t="save"></button>
+<button class="sec" onclick="closeForm()" data-t="cancel"></button>
+</div></div>
+<script>
+const L={
+ar:{in:'الدخل',out:'المصاريف',left:'الباقي',day:'نهار',week:'سيمانة',month:'شهر',year:'عام',bycat:'حسب الفئة',ops:'العمليات',expense:'مصروف',income:'دخل',amount:'المبلغ',note:'ملاحظة',save:'حفظ',cancel:'إلغاء',btn:'English',loc:'ar-MA',dir:'rtl',
+cats:{food:'أكل',rent:'كراء',transport:'نقل',bills:'فواتير',fun:'ترفيه',salary:'صالير',other:'أخرى'}},
+en:{in:'Income',out:'Expenses',left:'Left',day:'Day',week:'Week',month:'Month',year:'Year',bycat:'By category',ops:'Transactions',expense:'Expense',income:'Income',amount:'Amount',note:'Note',save:'Save',cancel:'Cancel',btn:'العربية',loc:'en-GB',dir:'ltr',
+cats:{food:'Food',rent:'Rent',transport:'Transport',bills:'Bills',fun:'Fun',salary:'Salary',other:'Other'}}};
+let lang=localStorage.getItem('lang')||'ar';
+let data=JSON.parse(localStorage.getItem('tx')||'[]');
+let period='month';
+const $=id=>document.getElementById(id);
+function applyLang(){
+const T=L[lang],rtl=T.dir=='rtl';
+document.documentElement.lang=lang;document.documentElement.dir=T.dir;
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);
+document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=T[e.dataset.ph]);
+$('cat').innerHTML=Object.keys(T.cats).map(k=>`<option value="${k}">${T.cats[k]}</option>`).join('');
+$('lang').textContent=T.btn;
+$('lang').style.right=rtl?'20px':'auto';$('lang').style.left=rtl?'auto':'20px';
+$('fab').style.left=rtl?'20px':'auto';$('fab').style.right=rtl?'auto':'20px';
+render()}
+function toggleLang(){lang=lang=='ar'?'en':'ar';localStorage.setItem('lang',lang);applyLang()}
+function startOf(p){const d=new Date();d.setHours(0,0,0,0);
+if(p=='week')d.setDate(d.getDate()-6);
+if(p=='month')d.setDate(1);
+if(p=='year')d.setMonth(0,1);
+return d}
+function setup(p){const s=startOf(p),now=new Date();
+if(p=='day')return{n:24,idx:d=>d.getHours(),lab:i=>i+'h'};
+if(p=='week')return{n:7,idx:d=>Math.floor((d-s)/864e5),lab:i=>{const x=new Date(s);x.setDate(x.getDate()+i);return x.getDate()}};
+if(p=='month')return{n:new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),idx:d=>d.getDate()-1,lab:i=>i+1};
+return{n:12,idx:d=>d.getMonth(),lab:i=>i+1}}
+function path(v,mx){const W=300,H=120,n=v.length;
+const pts=v.map((y,i)=>[i*W/(n-1),H-(y/mx)*H*0.88-4]);
+let d='M'+pts[0][0]+' '+pts[0][1];
+for(let i=0;i<n-1;i++){const mx2=(pts[i][0]+pts[i+1][0])/2,my=(pts[i][1]+pts[i+1][1])/2;d+=' Q'+pts[i][0]+' '+pts[i][1]+' '+mx2+' '+my}
+d+=' L'+pts[n-1][0]+' '+pts[n-1][1];
+return{line:d,area:d+' L'+W+' '+H+' L0 '+H+' Z'}}
+function render(){
+const T=L[lang];
+const s=startOf(period),S=setup(period);
+const list=data.filter(x=>new Date(x.t)>=s).sort((a,b)=>b.t.localeCompare(a.t));
+let i=0,o=0;const c={},vin=Array(S.n).fill(0),vout=Array(S.n).fill(0);
+list.forEach(x=>{const a=+x.a,k=S.idx(new Date(x.t));
+if(x.type=='in'){i+=a;if(vin[k]!==undefined)vin[k]+=a}else{o+=a;c[x.cat]=(c[x.cat]||0)+a;if(vout[k]!==undefined)vout[k]+=a}});
+$('sIn').textContent=i.toFixed(2);$('sOut').textContent=o.toFixed(2);
+$('sLeft').textContent=(i-o).toFixed(2);
+const mx=Math.max(1,...vin,...vout);
+const A=path(vin,mx),B=path(vout,mx);
+$('chart').innerHTML=`<svg viewBox="0 0 300 120" preserveAspectRatio="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity=".55"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb7185" stop-opacity=".55"/><stop offset="1" stop-color="#fb7185" stop-opacity="0"/></linearGradient></defs><path d="${A.area}" fill="url(#g1)"/><path d="${A.line}" fill="none" stroke="#34d399" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${B.area}" fill="url(#g2)"/><path d="${B.line}" fill="none" stroke="#fb7185" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+$('xl').innerHTML=`<span>${S.lab(0)}</span><span>${S.lab(Math.floor(S.n/2))}</span><span>${S.lab(S.n-1)}</span>`;
+$('cats').innerHTML=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([n,v])=>`<div class="row"><span>${T.cats[n]||n}</span><span>${v.toFixed(2)}</span></div><div class="cat" style="width:${v/(o||1)*100}%"></div>`).join('');
+$('list').innerHTML=list.map(x=>`<div class="item"><div class="row"><span>${T.cats[x.cat]||x.cat} ${x.note||''}</span><b class="${x.type}">${x.type=='in'?'+':'-'}${(+x.a).toFixed(2)}</b></div><small>${new Date(x.t).toLocaleString(T.loc)}</small></div>`).join('')}
+$('tabs').onclick=e=>{if(!e.target.dataset.p)return;period=e.target.dataset.p;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b==e.target));render()};
+function openForm(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());$('when').value=d.toISOString().slice(0,16);$('form').style.display='flex'}
+function closeForm(){$('form').style.display='none'}
+function save(){const a=$('amt').value;if(!a)return;
+data.push({type:$('type').value,a,cat:$('cat').value,t:new Date($('when').value).toISOString(),note:$('note').value});
+localStorage.setItem('tx',JSON.stringify(data));$('amt').value='';$('note').value='';closeForm();render()}
+applyLang();
+</script>
+</body>
+</html>
